@@ -2,7 +2,7 @@
 <html lang="ps" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#0f5bd8" />
     <meta name="description" content="Professional Warehouse Management System" />
     <title>AZI SYSTEM</title>
@@ -11,6 +11,12 @@
   <meta name="theme-color" content="#1d4ed8" />
   <meta name="apple-mobile-web-app-title" content="Azi system" />
   <link rel="apple-touch-icon" href="/azi-icon.svg" />
+  <style>
+    @media (pointer: coarse) {
+      html, body { touch-action: pan-x pan-y; }
+      input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px !important; }
+    }
+  </style>
 </head>
   <body>
     <div id="root"></div>
