@@ -33,3 +33,13 @@ jobs:
         run: npm run build
       - name: Report bundle size
         run: du -sh dist && du -ah dist/assets | sort -hr | sed -n '1,15p'
+      - name: Install mobile browser test tools (CI only)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wms-browser" --no-save --no-audit --no-fund playwright@1.58.2
+          "$RUNNER_TEMP/wms-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: Smoke test mobile login and core routes without production data
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/wms-preview.log" 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/wms-browser/node_modules/playwright" node ../scripts/mobile-smoke.cjs
