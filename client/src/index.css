@@ -29,7 +29,7 @@
 
 @layer base {
   * { box-sizing: border-box; }
-  html { min-width: 320px; scroll-behavior: smooth; }
+  html { min-width: 320px; }
   body {
     margin: 0;
     min-width: 320px;
@@ -88,7 +88,7 @@
   }
 
   .page-enter {
-    animation: page-enter-luxury 520ms cubic-bezier(.22,1,.36,1) both;
+    animation: page-enter-luxury 120ms ease-out both;
   }
 
   .glass-card {
@@ -244,12 +244,12 @@
 
 /* Dependency-free dashboard entrance animations */
 @keyframes pageEnter {
-  from { opacity: 0; transform: translateY(18px); }
+  from { opacity: 1; transform: translateY(3px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes staggerEnter {
-  from { opacity: 0; transform: translateY(35px) scale(.96); }
+  from { opacity: 1; transform: translateY(3px); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
@@ -259,31 +259,17 @@
 }
 
 .page-enter {
-  animation: pageEnter .65s cubic-bezier(.22,1,.36,1) both;
+  animation: pageEnter 120ms ease-out both;
 }
 
 .stagger-item {
-  opacity: 0;
-  animation: staggerEnter .85s cubic-bezier(.22,1,.36,1) both;
+  opacity: 1;
+  animation: none;
 }
-
-.stagger-delay-0 { animation-delay: .25s; }
-.stagger-delay-1 { animation-delay: .47s; }
-.stagger-delay-2 { animation-delay: .69s; }
-.stagger-delay-3 { animation-delay: .91s; }
-.stagger-delay-4 { animation-delay: 1.13s; }
-.stagger-delay-5 { animation-delay: 1.35s; }
-.stagger-delay-6 { animation-delay: 1.57s; }
-.stagger-delay-7 { animation-delay: 1.79s; }
-.stagger-delay-8 { animation-delay: 2.01s; }
-.stagger-delay-9 { animation-delay: 2.23s; }
-.stagger-delay-10 { animation-delay: 2.45s; }
-.stagger-delay-11 { animation-delay: 2.67s; }
-.stagger-delay-12 { animation-delay: 2.89s; }
 
 .loan-bar {
   transform: scaleX(0);
-  animation: loanBarGrow 1.4s cubic-bezier(.22,1,.36,1) 1.15s forwards;
+  animation: loanBarGrow 160ms ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -297,7 +283,7 @@
 }
 
 @keyframes page-enter-luxury {
-  from { opacity: 0; transform: translateY(18px) scale(.992); }
+  from { opacity: 1; transform: translateY(3px); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
@@ -984,26 +970,7 @@ body { overflow-x: hidden; }
   background-color: #0b4e75 !important;
 }
 
-/* Smooth professional step-by-step entrance across every page without long blocking delays. */
-@keyframes wms-section-enter {
-  from { opacity: 0; transform: translateY(12px) scale(.995); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.page-enter > * {
-  opacity: 0;
-  animation: wms-section-enter .46s cubic-bezier(.22,.75,.25,1) forwards;
-  will-change: transform, opacity;
-}
-.page-enter > :nth-child(1) { animation-delay: .03s; }
-.page-enter > :nth-child(2) { animation-delay: .10s; }
-.page-enter > :nth-child(3) { animation-delay: .17s; }
-.page-enter > :nth-child(4) { animation-delay: .24s; }
-.page-enter > :nth-child(5) { animation-delay: .31s; }
-.page-enter > :nth-child(6) { animation-delay: .38s; }
-.page-enter > :nth-child(n+7) { animation-delay: .44s; }
-@media (prefers-reduced-motion: reduce) {
-  .page-enter > * { opacity: 1; animation: none !important; transform: none !important; }
-}
+/* Keep completed page sections visible immediately, without per-section compositing layers. */
 
 /* Representative report tables use the same clear row/column separation as Stock List/History. */
 .wms-rep-report-table th,
