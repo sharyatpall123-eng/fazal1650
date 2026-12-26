@@ -1,0 +1,35 @@
+name: Client performance build
+on:
+  push:
+    branches: [performance-no-excel]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: performance-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  client-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Install locked client dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Verify Excel dependency is absent
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("package.json")); const l=JSON.parse(fs.readFileSync("package-lock.json")); if(p.dependencies?.xlsx||Object.keys(l.packages).some(k=>/(^|\/)node_modules\/xlsx$/.test(k))) process.exit(1);'
+      - name: Build production client
+        run: npm run build
+      - name: Report bundle size
+        run: du -sh dist && du -ah dist/assets | sort -hr | sed -n '1,15p'
