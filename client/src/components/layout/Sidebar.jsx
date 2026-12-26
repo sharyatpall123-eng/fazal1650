@@ -130,7 +130,6 @@ export default function Sidebar({
   const [warehouses, setWarehouses] = useState([]);
   const [companies, setCompanies] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [clock, setClock] = useState(() => new Date());
   const [desktopMode, setDesktopMode] = useState(() =>
     usesPermanentSidebar(),
   );
@@ -225,11 +224,6 @@ export default function Sidebar({
   }, [location.pathname, location.search]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setClock(new Date()), 15_000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
     const syncViewport = () => setDesktopMode(usesPermanentSidebar());
     window.addEventListener("resize", syncViewport);
     return () => window.removeEventListener("resize", syncViewport);
@@ -288,25 +282,6 @@ export default function Sidebar({
     navigate(to);
     if (!usesPermanentSidebar()) onClose?.();
   };
-
-  const timeParts = new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).formatToParts(clock);
-
-  const hour = timeParts.find((part) => part.type === "hour")?.value || "12";
-  const minute = timeParts.find((part) => part.type === "minute")?.value || "00";
-  const period = timeParts.find((part) => part.type === "dayPeriod")?.value || "";
-
-  const timeText = `${period} ${hour}:${minute}`;
-
-  const dateText = clock.toLocaleDateString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
 
   return (
     <>
@@ -602,12 +577,7 @@ export default function Sidebar({
                   visualCompact ? "pr-3" : "pr-3",
                 ].join(" ")}
               >
-                <SidebarClock
-                  date={clock}
-                  timeText={timeText}
-                  dateText={dateText}
-                  visualCompact={visualCompact}
-                />
+                <SidebarClock visualCompact={visualCompact} />
 
                 {!visualCompact ? (
                   <p className="mb-2 mt-3 text-center text-[10px] font-medium tracking-wide text-slate-300">
@@ -1005,12 +975,38 @@ function ActionItem({
   );
 }
 
-function SidebarClock({
-  date,
-  timeText,
-  dateText,
-  visualCompact,
-}) {
+function SidebarClock({ visualCompact }) {
+  // Keep the ticking clock isolated from navigation and list rendering.
+  const [date, setDate] = useState(() => new Date());
+  useEffect(() => {
+    const update = () => { if (!document.hidden) setDate(new Date()); };
+    const timer = window.setInterval(update, 15_000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+
+  const timeParts = new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).formatToParts(date);
+
+  const hour = timeParts.find((part) => part.type === "hour")?.value || "12";
+  const minute = timeParts.find((part) => part.type === "minute")?.value || "00";
+  const period = timeParts.find((part) => part.type === "dayPeriod")?.value || "";
+
+  const timeText = `${period} ${hour}:${minute}`;
+
+  const dateText = date.toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
   const seconds = date.getSeconds();
   const minutes = date.getMinutes() + seconds / 60;
   const hours = (date.getHours() % 12) + minutes / 60;
