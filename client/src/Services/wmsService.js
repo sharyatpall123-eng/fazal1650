@@ -9,8 +9,28 @@ const resultOf = (response) => ({
 });
 
 const FAST_READ_TTL_MS = 30_000;
+const MAX_FAST_READ_ENTRIES = 150;
 const fastReadCache = new Map();
 const fastReadPending = new Map();
+let readScope = null;
+
+// Invalidate in-memory data when the active login or profile changes.
+const syncReadScope = () => {
+  let scope = null;
+  try {
+    const session = localStorage.getItem("wms_session") || sessionStorage.getItem("wms_session");
+    const profile = localStorage.getItem("wms_profile") || sessionStorage.getItem("wms_profile");
+    if (session && profile) scope = JSON.stringify([session, profile]);
+  } catch {
+    // Storage can be blocked by the browser. Do not retain authenticated data.
+  }
+  if (scope !== readScope || scope === null) {
+    fastReadCache.clear();
+    fastReadPending.clear();
+    readScope = scope;
+  }
+  return scope;
+};
 
 const stableParams = (params = {}) =>
   JSON.stringify(Object.keys(params).sort().reduce((out, key) => {
@@ -20,21 +40,41 @@ const stableParams = (params = {}) =>
   }, {}));
 
 const cachedRead = (key, loader, options = {}) => {
+  const scope = syncReadScope();
+  if (scope === null) return Promise.resolve().then(loader);
   const { force = false, ttl = FAST_READ_TTL_MS } = options;
-  const cached = fastReadCache.get(key);
-  if (!force && cached && Date.now() - cached.savedAt < ttl) return Promise.resolve(cached.value);
   if (!force && fastReadPending.has(key)) return fastReadPending.get(key);
+  const cached = fastReadCache.get(key);
+  if (!force && cached && Date.now() - cached.savedAt < ttl) {
+    fastReadCache.delete(key);
+    fastReadCache.set(key, cached);
+    return Promise.resolve(cached.value);
+  }
 
   const promise = Promise.resolve().then(loader).then((value) => {
-    fastReadCache.set(key, { value, savedAt: Date.now() });
+    // An older request must never repopulate invalidated or newer data.
+    if (syncReadScope() === scope && fastReadPending.get(key) === promise) {
+      fastReadCache.delete(key);
+      fastReadCache.set(key, { value, savedAt: Date.now() });
+      while (fastReadCache.size > MAX_FAST_READ_ENTRIES) {
+        fastReadCache.delete(fastReadCache.keys().next().value);
+      }
+    }
     return value;
-  }).finally(() => fastReadPending.delete(key));
+  }).finally(() => {
+    if (fastReadPending.get(key) === promise) fastReadPending.delete(key);
+  });
 
   fastReadPending.set(key, promise);
   return promise;
 };
 
-const peekRead = (key) => fastReadCache.get(key)?.value || null;
+const peekRead = (key) => {
+  syncReadScope();
+  const cached = fastReadCache.get(key);
+  if (!cached || Date.now() - cached.savedAt >= FAST_READ_TTL_MS) return null;
+  return cached.value ?? null;
+};
 
 const invalidateRead = (prefix = "") => {
   for (const key of fastReadCache.keys()) if (!prefix || key.startsWith(prefix)) fastReadCache.delete(key);
