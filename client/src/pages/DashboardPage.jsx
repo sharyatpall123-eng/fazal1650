@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   FiAlertTriangle,
   FiArrowDown,
@@ -111,23 +111,9 @@ function WelcomeBanner({ displayName }) {
   );
 }
 
-function AnimatedNumber({ value }) {
-  const target = Number(value) || 0;
-  const [shown, setShown] = useState(0);
-  useEffect(() => {
-    if (!target) { setShown(0); return undefined; }
-    const started = performance.now();
-    const duration = 750;
-    let frame;
-    const tick = (now) => {
-      const progress = Math.min(1, (now - started) / duration);
-      setShown(Math.round(target * (1 - Math.pow(1 - progress, 3))));
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [target]);
-  return <>{formatNumber(shown)}</>;
+function SummaryNumber({ value }) {
+  // Show the actual value immediately rather than counting up from zero.
+  return <>{formatNumber(Math.round(Number(value) || 0))}</>;
 }
 
 function SummaryCard({ title, value, icon: Icon, iconClass, index }) {
@@ -148,7 +134,7 @@ function SummaryCard({ title, value, icon: Icon, iconClass, index }) {
           {title}
         </p>
         <p className="mt-0.5 text-xl font-black tracking-tight text-slate-950 sm:mt-1 sm:text-2xl">
-          <AnimatedNumber value={value} />
+          <SummaryNumber value={value} />
         </p>
       </div>
     </article>
@@ -174,7 +160,7 @@ function WarehouseBanner() {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % sliderImages.length);
+      if (!document.hidden) setCurrentSlide((prev) => (prev + 1) % sliderImages.length);
     }, slideSeconds * 1000);
 
     return () => clearInterval(timer);
@@ -270,6 +256,40 @@ const weatherSnowFlakes = Array.from({ length: 34 }, (_, index) => ({
 }));
 
 function WeatherAnimation({ effect }) {
+  const sceneRef = useRef(null);
+  const [active, setActive] = useState(false);
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return undefined;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const compactScreen = window.matchMedia("(max-width: 767px), (pointer: coarse)");
+    let visible = typeof IntersectionObserver === "undefined";
+
+    const update = () => {
+      setActive(visible && !document.hidden && !reducedMotion.matches);
+      setCompact(compactScreen.matches);
+    };
+    const observer = typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver(([entry]) => {
+          visible = Boolean(entry?.isIntersecting);
+          update();
+        })
+      : null;
+
+    observer?.observe(scene);
+    document.addEventListener("visibilitychange", update);
+    reducedMotion.addEventListener?.("change", update);
+    compactScreen.addEventListener?.("change", update);
+    update();
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", update);
+      reducedMotion.removeEventListener?.("change", update);
+      compactScreen.removeEventListener?.("change", update);
+    };
+  }, [effect]);
   const isRain = ["rain-light", "rain", "thunder"].includes(effect);
   const isSnow = effect === "snow";
   const isMist = effect === "mist";
@@ -278,8 +298,8 @@ function WeatherAnimation({ effect }) {
   if (!isRain && !isSnow && !isMist) return null;
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-[2] overflow-hidden">
-      <svg
+    <div ref={sceneRef} className="pointer-events-none absolute inset-0 z-[2] overflow-hidden" aria-hidden="true">
+      {active ? <svg
         viewBox="0 0 900 300"
         preserveAspectRatio="none"
         className="h-full w-full"
@@ -319,7 +339,7 @@ function WeatherAnimation({ effect }) {
             />
 
             {/* Large glass droplets: they make it feel like rain is on top of the screen. */}
-            {weatherGlassDrops.map((drop, index) => (
+            {(compact ? weatherGlassDrops.slice(0, 7) : weatherGlassDrops).map((drop, index) => (
               <g key={`glass-drop-${index}`} opacity={drop.opacity}>
                 <ellipse
                   cx={drop.x}
@@ -343,7 +363,7 @@ function WeatherAnimation({ effect }) {
             ))}
 
             {/* Falling drops */}
-            {weatherRainDrops.map((drop, index) => (
+            {(compact ? weatherRainDrops.slice(0, 24) : weatherRainDrops).map((drop, index) => (
               <line
                 key={`rain-${index}`}
                 x1={drop.x}
@@ -374,7 +394,7 @@ function WeatherAnimation({ effect }) {
             ))}
 
             {/* Bottom splashes */}
-            {weatherSplashes.map((splash, index) => (
+            {(compact ? weatherSplashes.slice(0, 6) : weatherSplashes).map((splash, index) => (
               <ellipse
                 key={`splash-${index}`}
                 cx={splash.x}
@@ -437,7 +457,7 @@ function WeatherAnimation({ effect }) {
           <>
             <rect x="0" y="0" width="900" height="300" fill="#e0f2fe" opacity="0.08" />
 
-            {weatherSnowFlakes.map((flake, index) => (
+            {(compact ? weatherSnowFlakes.slice(0, 12) : weatherSnowFlakes).map((flake, index) => (
               <circle
                 key={`snow-${index}`}
                 cx={flake.x}
@@ -489,7 +509,7 @@ function WeatherAnimation({ effect }) {
             ))}
           </>
         ) : null}
-      </svg>
+      </svg> : null}
     </div>
   );
 }
